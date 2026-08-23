@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ankle Breaker</title>
+<link rel="stylesheet" href="ankle-breaker.css">
+</head>
+<body>
+  <div class="app">
+    <nav class="game-nav">
+      <a href="index.html">♟ Chess</a>
+      <span class="nav-current">⛹ Ankle Breaker</span>
+    </nav>
+
+    <h1>Ankle Breaker</h1>
+
+    <div class="hud">
+      <div class="hud-item"><span class="hud-label">Score</span><span id="score">0</span></div>
+      <div class="hud-item"><span class="hud-label">Best</span><span id="best">0</span></div>
+      <div class="hud-item"><span class="hud-label">Combo</span><span id="combo">x0</span></div>
+      <div class="hud-item"><span class="hud-label">Lives</span><span id="lives">❤❤❤❤❤</span></div>
+    </div>
+
+    <div class="court-wrap">
+      <canvas id="court" width="400" height="600"></canvas>
+
+      <div id="start-screen" class="overlay">
+        <h2>Ankle Breaker</h2>
+        <p>Drive to the hoop. Juke your defender to break their ankles.</p>
+        <ul class="rules">
+          <li><b>Move:</b> Arrows / WASD, or drag on mobile</li>
+          <li><b>Crossover:</b> Space bar, or tap the button</li>
+          <li>Time a crossover right next to your defender to break them &amp; score bonus points</li>
+          <li>Get the ball to the hoop to score. Don't get caught &mdash; you only get 5 turnovers</li>
+        </ul>
+        <button id="start-btn">Start Game</button>
+      </div>
+
+      <div id="game-over-screen" class="overlay hidden">
+        <h2>Game Over</h2>
+        <p id="final-score">Score: 0</p>
+        <p id="new-best" class="new-best hidden">New Best!</p>
+        <button id="restart-btn">Play Again</button>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <button id="crossover-btn" class="crossover-btn">CROSSOVER</button>
+    </div>
+
+    <p class="hint">Tip: get in close, then fire the crossover to break your defender's ankles.</p>
+  </div>
+
+  <script src="ankle-breaker.js"></script>
+</body>
+</html>

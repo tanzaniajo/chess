@@ -26,6 +26,25 @@ body {
 
 .app { width: 100%; max-width: 960px; }
 
+.game-nav {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+.game-nav a {
+  color: var(--accent);
+  text-decoration: none;
+  opacity: 0.85;
+}
+.game-nav a:hover { opacity: 1; text-decoration: underline; }
+.game-nav .nav-current {
+  color: #f6f669;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
 h1 {
   text-align: center;
   font-weight: 600;
