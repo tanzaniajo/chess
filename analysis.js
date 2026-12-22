@@ -287,17 +287,33 @@
     $('opening').textContent = cur.opening || '';
     $('b-del').hidden = !cur.parent || !!cur.game;
   }
+  // Rocky is a rook whose eyes, brows and mouth follow the grade of the move.
+  function drawFace(mood) {
+    const M = {
+      happy: ['M20 27l8-2M44 27l-8-2', '<path d="M24 40q8 9 16 0z" fill="#7a2e2e"/>', 3],
+      calm: ['M20 26h8M36 26h8', '<path d="M26 42q6 3 12 0"/>', 3],
+      worried: ['M20 27l8-3M44 27l-8-3', '<path d="M26 44q6-5 12 0"/>', 3],
+      shocked: ['M19 22l8-2M45 22l-8-2', '<ellipse cx="32" cy="44" rx="5" ry="6" fill="#7a2e2e"/>', 4.5],
+    }[mood];
+    $('face').innerHTML = `<g stroke="#262421" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      <path fill="#f4efe4" d="M10 6h9v6h8V6h10v6h8V6h9v13l-5 4v26l6 4v6H9v-6l6-4V23l-5-4z"/><path d="M15 23h34M15 49h34" stroke-width="1.5" opacity=".35"/><path d="${M[0]}"/>${M[1]}
+      <g fill="#262421" stroke="none"><circle cx="24" cy="33" r="${M[2]}"/><circle cx="40" cy="33" r="${M[2]}"/></g><g fill="#fff" stroke="none"><circle cx="25" cy="32" r="1.1"/><circle cx="41" cy="32" r="1.1"/></g></g>`;
+  }
+  const MOOD = { brilliant: 'happy', great: 'happy', best: 'happy', excellent: 'happy', inaccuracy: 'worried', mistake: 'worried', miss: 'shocked', blunder: 'shocked' };
   function renderCoach() {
     const c = Review.classify(cur), el = $('coach');
+    drawFace(hidden() ? 'calm' : MOOD[c] || 'calm');
     let h;
     if (hidden()) h = `<p><b>Find a better move for ${cur.fen.split(' ')[1] === 'w' ? 'White' : 'Black'}.</b> Play it on the board.</p><div class="row"><button data-act="reveal">Show answer</button></div>`;
     else if (!cur.parent) h = '<p>Step through the game, or move any piece to try your own ideas.</p>' + (nextKey() ? '<div class="row"><button data-act="key">First key move</button></div>' : '');
     else {
       const ev = Review.evalOf(cur);
       h = `<div class="head">${c ? icon(c) : ''}<span>${moveNo(cur)}${cur.san}${c ? ' · ' + CLASSES[c][0] : ''}</span>${ev ? `<span class="ev">${Review.scoreText(ev.lines[0])}</span>` : ''}</div>`;
-      const text = Review.comment(cur);
+      // Shown after "Show best move" or a successful retry: the better move beside the one played.
+      const played = !cur.game && cur.parent.kids.find(k => k.game), found = played && BAD.includes(Review.classify(played)) && ['brilliant', 'great', 'best'].includes(c);
+      const text = found ? `This was the move! ${cur.san} instead of ${played.san}. See the difference?` : c ? `${Review.quip(cur)} ${Review.comment(cur)}` : Review.comment(cur);
       h += `<p>${esc(text || (cfg.engine ? 'Evaluating this move…' : 'Turn the engine on to grade this move.'))}</p>`;
-      const b = (BAD.includes(c) ? '<button data-act="best">Show best move</button><button data-act="retry">Retry</button>' : '') + (cur.game && nextKey() ? '<button data-act="key">Next key move</button>' : '') +
+      const b = (BAD.includes(c) ? '<button class="primary" data-act="best">Show best move</button><button data-act="retry">Retry</button>' : '') + (cur.game && nextKey() ? '<button data-act="key">Next key move</button>' : '') +
         (!cur.game && imported ? '<button data-act="back">Back to game</button>' : '');
       if (b) h += `<div class="row">${b}</div>`;
     }

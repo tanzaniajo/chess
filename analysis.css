@@ -84,10 +84,17 @@ table { table-layout: fixed; } col:first-child { width: 44%; }
 td button { min-height: 32px; padding: 0 12px; background: none; }
 
 .coach { background: #fff; color: #262421; border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.coachbox { display: flex; gap: 14px; align-items: flex-start; }
+.who { flex: none; width: 68px; text-align: center; font-size: 13px; line-height: 1.2; }
+#face { display: block; width: 68px; height: 68px; margin-bottom: 4px; }
+.coachbox .coach { flex: 1; position: relative; }
+.coach::before { content: ""; position: absolute; left: -9px; top: 24px; border: solid transparent; border-width: 8px 10px 8px 0; border-right-color: #fff; }
 .coach .head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .coach .ev { margin-left: auto; background: #262421; color: #fff; border-radius: 4px; padding: 0 7px; font-size: 14px; }
 .coach button { background: #e8e6e3; color: #262421; padding: 4px 12px; }
-.coach button:hover { background: #d6d3cf; }
+.coach .primary { background: var(--go); }
+.coach .primary:hover { background: #95c962; }
+.coach button:not(.primary):hover { background: #d6d3cf; }
 .enginehead { display: flex; gap: 10px; align-items: baseline; }
 .enginehead b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .enginehead span { color: var(--dim); font-size: 14px; }

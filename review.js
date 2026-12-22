@@ -148,13 +148,29 @@ const Review = (() => {
     return captureGain(chess, m) >= 2;
   }
 
+  // Coach Rocky's opening line for each grade. The move number picks one, so a move always gets the same line.
+  const QUIPS = {
+    brilliant: ['Stop everything. Look at this move!', 'You gave it away on purpose? I love it!', 'Frame this one. Put it on the wall!'],
+    great: ['Yes! That was the only move, and you found it.', 'Huge find. Everything else lets it slip.'],
+    best: ['Perfect. Nothing to add.', 'Exactly the move I wanted.', 'Clean. Keep going!'],
+    excellent: ['Very nice.', 'Strong move. I approve.'],
+    good: ['Fine move. Nothing wrong with it.', 'That works.'],
+    book: ['Straight out of the opening books.', 'Theory. So far, so good.'],
+    forced: ['No choice there. Moving on!'],
+    inaccuracy: ['Hmm. There was a better move there.', 'Not terrible, but there was something better.'],
+    mistake: ['Oh no. There was a better move there!', 'Wait, wait, wait. You had something much better!'],
+    miss: ['They handed you a gift, and you left it on the table!', 'Your opponent slipped, and there was a better move to punish it!'],
+    blunder: ['No! Not that one! There was a much better move!', 'My poor heart. Anything but that move!', 'Ouch. That one hurts. There was a much better move!'],
+  };
+  const quip = node => { const q = QUIPS[classify(node)]; return q ? q[node.num % q.length] : ''; };
+
   function sanOf(fen, uci) {
     try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch { return null; }
   }
 
   function comment(node) {
     const cls = classify(node), e = pair(node);
-    if (cls === 'book') return 'A known opening move.';
+    if (cls === 'book') return node.opening ? node.opening.slice(4) + '.' : '';
     if (!cls) return '';
     const [before, after] = e, me = node.color === 'w' ? 1 : -1;
     const best = sanOf(node.parent.fen, before.lines[0].pv[0]);
@@ -175,9 +191,8 @@ const Review = (() => {
       why.push(wins ? `${reply.san} wins a ${NAME[reply.captured]}.` : `The strongest reply is ${reply.san}.`);
     }
     if (cls === 'miss') why.unshift("This lets the opponent's last mistake go unpunished.");
-    why.push(`${best} was best.`);
     return why.join(' ');
   }
 
-  return { CLASSES, BAD, VAL, winPct, scoreText, accuracy, reconcile, classify, comment, sanOf, evalOf };
+  return { CLASSES, BAD, VAL, winPct, scoreText, accuracy, reconcile, classify, comment, quip, sanOf, evalOf };
 })();
