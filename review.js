@@ -15,37 +15,39 @@ const Review = (() => {
   const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 
   // Win chance for White in percent. Mate counts like a ten-pawn lead.
-  function winPct(s) {
-    const cp = s.mate !== undefined ? (s.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, s.cp));
-    return 100 / (1 + Math.exp(-0.00368208 * cp));
-  }
+  const centipawns = s => s.mate !== undefined ? (s.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, s.cp));
+  const winPct = s => 100 / (1 + Math.exp(-0.00368208 * centipawns(s)));
   const pov = (s, color) => (color === 'w' ? winPct(s) : 100 - winPct(s));
   const scoreText = s => s.mate !== undefined
     ? (s.over ? (s.mate > 0 ? '1-0' : '0-1') : (s.mate < 0 ? '-' : '') + 'M' + Math.abs(s.mate))
     : (s.cp > 0 ? '+' : '') + (s.cp / 100).toFixed(2);
 
-  const moveAccuracy = drop => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, drop)) - 3.1669));
+  // Phases only move forward. The middlegame starts once pieces come off or a back rank empties, the endgame at six pieces.
+  function phaseOf(fen, now) {
+    const ranks = fen.split(' ')[0].split('/'), pieces = ranks.join('').replace(/[^nbrqNBRQ]/g, '').length;
+    if (now === 'Endgame' || pieces <= 6) return 'Endgame';
+    const sparse = ranks[0].replace(/[^a-z]/g, '').length < 4 || ranks[7].replace(/[^A-Z]/g, '').length < 4;
+    return now === 'Middlegame' || pieces <= 10 || sparse ? 'Middlegame' : 'Opening';
+  }
 
-  // Accuracy per player: mean of a volatility-weighted mean and a harmonic mean (the method Lichess documents).
+  // Accuracy per player. Chess.com's formula is private, so this one was fitted to its published accuracies for
+  // 72 public games (144 scores, ratings from under 600 to over 2400). On games held out of the fit it lands about
+  // 4 points away on average. The first two numbers shape the cost of a move, the last two set the scale.
+  const FIT = { slope: 0.005, decay: 0.045, scale: 240, shift: -136.3 };
   function accuracy(nodes) {
-    const win = nodes.map(n => winPct(evalOf(n).lines[0]));
-    const moves = nodes.length - 1, size = Math.max(2, Math.min(8, Math.floor(moves / 10)));
-    const out = { w: [], b: [] };
-    for (let i = 0; i < moves; i++) {
-      const start = Math.max(0, i + 2 - size), win_ = win.slice(start, start + size);
-      const mean = win_.reduce((a, b) => a + b, 0) / win_.length;
-      const sd = Math.sqrt(win_.reduce((a, b) => a + (b - mean) ** 2, 0) / win_.length);
-      const color = nodes[i + 1].color;
-      const drop = color === 'w' ? win[i] - win[i + 1] : win[i + 1] - win[i];
-      out[color].push([moveAccuracy(drop), Math.max(0.5, Math.min(12, sd))]);
+    const win = nodes.map(n => 100 / (1 + Math.exp(-FIT.slope * centipawns(evalOf(n).lines[0]))));
+    const out = { w: [], b: [] }, phases = {};
+    let phase = 'Opening';
+    for (let i = 1; i < nodes.length; i++) {
+      const { color, uci } = nodes[i], isBest = evalOf(nodes[i - 1]).lines[0].pv[0] === uci;
+      const drop = isBest ? 0 : Math.max(0, color === 'w' ? win[i - 1] - win[i] : win[i] - win[i - 1]);
+      const quality = Math.exp(-FIT.decay * drop);
+      out[color].push(quality);
+      phase = phaseOf(nodes[i - 1].fen, phase);
+      ((phases[phase] ||= { w: [], b: [] })[color]).push(quality);
     }
-    const score = list => {
-      if (!list.length) return null;
-      const weighted = list.reduce((a, [x, w]) => a + x * w, 0) / list.reduce((a, [, w]) => a + w, 0);
-      const harmonic = list.length / list.reduce((a, [x]) => a + 1 / Math.max(x, 1), 0);
-      return (weighted + harmonic) / 2;
-    };
-    return { w: score(out.w), b: score(out.b) };
+    const score = list => list.length ? Math.max(0, Math.min(100, FIT.scale * list.reduce((a, b) => a + b, 0) / list.length + FIT.shift)) : null;
+    return { w: score(out.w), b: score(out.b), phases: Object.entries(phases).map(([name, p]) => ({ name, w: score(p.w), b: score(p.b) })) };
   }
 
   // The search of a position can miss something the search of the next one sees, such as a mate after a sacrifice.

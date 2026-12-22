@@ -9,7 +9,7 @@
   if (window.claude || /claude/.test(location.hostname)) $('online').hidden = true;
 
   const cfg = { depth: 15, lines: 3, live: 22, engine: true, arrows: true, user: '', site: 'chesscom', draft: '' };
-  let root, cur, headers = {}, imported = false, flipped = false, tab = 'report';
+  let root, cur, headers = {}, official = null, imported = false, flipped = false, tab = 'report';
   let selected = null, retry = null, reviewing = null, liveError = '', saveTimer;
   const live = new Engine(), pool = [];
 
@@ -93,7 +93,7 @@
       n.game = true;
     }
     cancelReview();
-    root = r; cur = r; headers = tags; imported = moves.length > 0; retry = selected = null;
+    root = r; cur = r; headers = tags; official = null; imported = moves.length > 0; retry = selected = null;
     const me = cfg.user.toLowerCase();
     flipped = !!me && (tags.Black || '').toLowerCase() === me;
   }
@@ -207,7 +207,7 @@
     $('evalbar').setAttribute('aria-label', 'Evaluation ' + (s ? Review.scoreText(s) : 'not available'));
   }
   function renderPlayers() {
-    const line = mainLine(), acc = isReviewed(line) ? Review.accuracy(line) : {};
+    const line = mainLine(), acc = official || (isReviewed(line) ? Review.accuracy(line) : {});
     let mat = 0;
     for (const p of new Chess(cur.fen).board().flat()) if (p && p.type !== 'k') mat += Review.VAL[p.type] * (p.color === 'w' ? 1 : -1);
     for (const [id, c] of [['p-top', flipped ? 'w' : 'b'], ['p-bot', flipped ? 'b' : 'w']]) {
@@ -232,6 +232,7 @@
     for (const [n, i] of pts) { const c = Review.classify(n); if (['brilliant', 'great', 'miss', 'mistake', 'blunder'].includes(c)) g += `<circle cx="${X(i)}" cy="${Y(n)}" r="4.5" stroke="#262522" fill="${CLASSES[c][2]}"/>`; }
     svg.innerHTML = g;
   }
+  const num = v => v == null ? '–' : v.toFixed(1);
   function renderReport() {
     const line = mainLine(), done = isReviewed(line);
     $('progress').hidden = !reviewing;
@@ -249,7 +250,9 @@
       line.slice(1).forEach(m => { const c = Review.classify(m); (n[c] ||= { w: 0, b: 0 })[m.color]++; });
       const cell = (c, s) => `<td>${n[c]?.[s] ? `<button data-cls="${c}" data-side="${s}" style="color:${CLASSES[c][2]}" aria-label="Next ${CLASSES[c][0]} move by ${s === 'w' ? 'White' : 'Black'}">${n[c][s]}</button>` : '0'}</td>`;
       h = `<table><col><col><col><tr><th></th><th>${esc(headers.White || 'White')}</th><th>${esc(headers.Black || 'Black')}</th></tr>
-        <tr class="accs"><td>Accuracy</td>${['w', 'b'].map(s => `<td><span>${acc[s] == null ? '–' : acc[s].toFixed(1)}</span></td>`).join('')}</tr>` +
+        <tr class="accs"><td>${official ? 'Chess.com accuracy' : 'Accuracy'}</td>${['w', 'b'].map(s => `<td><span>${num((official || acc)[s])}</span></td>`).join('')}</tr>` +
+        (official ? `<tr><td>Accuracy here</td><td>${num(acc.w)}</td><td>${num(acc.b)}</td></tr>` : '') +
+        acc.phases.map(p => `<tr class="phase"><td>${p.name}</td><td>${num(p.w)}</td><td>${num(p.b)}</td></tr>`).join('') +
         Object.keys(CLASSES).filter(c => c !== 'forced' || n[c]).map(c => `<tr><td><span class="cls">${icon(c)}${CLASSES[c][0]}</span></td>${cell(c, 'w')}${cell(c, 'b')}</tr>`).join('') + '</table>';
     } else if (!reviewing) h = '<p class="note">This game has not been reviewed yet.</p>';
     $('report').innerHTML = h;
@@ -462,8 +465,8 @@
   /* ---------- loading games ---------- */
   const msg = (t, err) => { $('i-msg').textContent = t; $('i-msg').classList.toggle('err', !!err); };
   let games = [], older = null, search = 0;
-  function open(text) {
-    try { loadText(text); } catch (e) { msg(e.message, true); return; }
+  function open(text, accuracies) {
+    try { loadText(text); if (accuracies) official = { w: accuracies.white, b: accuracies.black }; } catch (e) { msg(e.message, true); return; }
     msg('');
     if (mainLine().length > 1) { tab = 'report'; review(); } else { tab = 'moves'; render(); runLive(); }
     save();
@@ -477,7 +480,7 @@
     msg(`${games.length} games found. Choose one.`);
     renderGames();
   }
-  const gameRow = (white, black, result, info, pgn) => ({ title: `${white} – ${black}`, sub: [result, info].filter(Boolean).join(' · '), pgn });
+  const gameRow = (white, black, result, info, pgn, accuracies) => ({ accuracies, title: `${white} – ${black}`, sub: [result, info].filter(Boolean).join(' · '), pgn });
   function renderGames() {
     $('gamelist').innerHTML = games.map((g, i) => `<button data-g="${i}">${esc(g.title)}<small>${esc(g.sub)}</small></button>`).join('');
     $('b-older').hidden = !older;
@@ -485,7 +488,7 @@
   $('b-load').onclick = () => openAny($('i-text').value);
   $('i-file').onchange = async e => { const f = e.target.files[0]; if (f) openAny(await f.text()); e.target.value = ''; };
   $('b-empty').onclick = () => { setGame(new Chess(), {}, []); tab = 'moves'; msg(''); render(); runLive(); save(); };
-  $('gamelist').onclick = e => { const b = e.target.closest('[data-g]'); if (b) open(games[b.dataset.g].pgn); };
+  $('gamelist').onclick = e => { const b = e.target.closest('[data-g]'); if (b) open(games[b.dataset.g].pgn, games[b.dataset.g].accuracies); };
 
   async function get(url, opt) {
     let r;
@@ -504,7 +507,7 @@
         const { games } = await (await get(months.at(-1))).json();
         months.pop();
         out = games.filter(g => g.rules === 'chess' && g.pgn).reverse().map(g => gameRow(`${g.white.username} (${g.white.rating})`, `${g.black.username} (${g.black.rating})`,
-          g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : '½-½', `${g.time_class} · ${day(g.end_time * 1000)}`, g.pgn));
+          g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : '½-½', `${g.time_class} · ${day(g.end_time * 1000)}`, g.pgn, g.accuracies));
       }
       return { out, more: months.length > 0 };
     };
@@ -557,7 +560,7 @@
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       const path = []; for (let n = cur; n.parent; n = n.parent) path.unshift(n.parent.kids.indexOf(n));
-      try { localStorage.setItem(KEY, JSON.stringify({ cfg, fen: root.fen, headers, imported, flipped, tab, path, tree: pack(root) })); } catch { /* storage full or blocked */ }
+      try { localStorage.setItem(KEY, JSON.stringify({ cfg, fen: root.fen, headers, official, imported, flipped, tab, path, tree: pack(root) })); } catch { /* storage full or blocked */ }
     }, 300);
   }
   function restore() {
@@ -567,7 +570,7 @@
       Object.assign(cfg, s.cfg);
       const r = makeNode(new Chess(s.fen), null);
       unpack(r, s.tree);
-      root = cur = r; ({ headers, imported, flipped, tab } = s);
+      root = cur = r; ({ headers, official = null, imported, flipped, tab } = s);
       for (const i of s.path) cur = cur.kids[i];
       return true;
     } catch { return false; }

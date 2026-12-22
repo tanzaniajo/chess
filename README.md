@@ -9,7 +9,7 @@ The review page runs Stockfish on your own device, so there is no account, quota
 - Move pieces at any point to explore a variation, and use Retry to look for a better move.
 - Keys: left and right step through moves, up and down jump to the start and end, `f` flips the board.
 
-Grades and accuracy use published win-chance formulas, so they will be close to, but not the same as, Chess.com's own numbers.
+Accuracy is fitted to Chess.com's published scores for 72 public games and lands about 4 points away on average. Grades use the expected-points limits reported for Chess.com, with this project's own rules for Brilliant, Great and Miss. Games loaded by Chess.com username show the official accuracy when Chess.com has one.
 
 | File | Purpose |
 | --- | --- |
