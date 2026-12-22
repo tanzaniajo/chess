@@ -10,7 +10,7 @@
 
   const cfg = { depth: 15, lines: 3, live: 22, engine: true, arrows: true, user: '', site: 'chesscom', draft: '' };
   let root, cur, headers = {}, official = null, imported = false, flipped = false, tab = 'report';
-  let selected = null, retry = null, reviewing = null, liveError = '', saveTimer;
+  let selected = null, retry = null, explained = null, left = null, reviewing = null, liveError = '', saveTimer;
   const live = new Engine(), pool = [];
 
   /* ---------- move tree ---------- */
@@ -93,7 +93,7 @@
       n.game = true;
     }
     cancelReview();
-    root = r; cur = r; headers = tags; official = null; imported = moves.length > 0; retry = selected = null;
+    root = r; cur = r; headers = tags; official = null; imported = moves.length > 0; retry = selected = explained = left = null;
     const me = cfg.user.toLowerCase();
     flipped = !!me && (tags.Black || '').toLowerCase() === me;
   }
@@ -315,9 +315,12 @@
       h += `<p>${esc(text || (cfg.engine ? 'Evaluating this move…' : 'Turn the engine on to grade this move.'))}</p>`;
       const b = (BAD.includes(c) ? '<button class="primary" data-act="best">Show best move</button><button data-act="retry">Retry</button>' : '') + (cur.game && nextKey() ? '<button data-act="key">Next key move</button>' : '') +
         (!cur.game && imported ? '<button data-act="back">Back to game</button>' : '');
-      if (b) h += `<div class="row">${b}</div>`;
+      const more = explained === cur && Review.explain(cur);
+      if (more) h += `<div class="explain">${more.map((s, i) => `<h3>${s.title}</h3><p>${esc(s.text)}</p>` + (s.steps?.length ? `<div class="steps">${s.steps.map((m, k) => `<button data-s="${i}" data-k="${k}">${m.text}</button>`).join('')}</div>` : '')).join('')}</div>`;
+      const ex = c ? `<button data-act="explain" aria-expanded="${!!more}">${more ? 'Hide explanation' : 'Explain'}</button>` : '';
+      if (b || ex) h += `<div class="row">${ex}${b}</div>`;
     }
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    if (el.dataset.h !== h && !el.matches(':active')) { el.dataset.h = h; el.innerHTML = h; }
   }
   function nextKey() {
     const line = mainLine();
@@ -351,7 +354,8 @@
     if (!node) return;
     const from = cur;
     if (retry && node !== retry) retry = null;
-    cur = node; selected = null;
+    if (from.game && !node.game) left = from; // where "Back to game" returns to
+    cur = node; selected = null; explained = null;
     render(); runLive(); save();
     const [m, back] = node.parent === from ? [node.uci, false] : from.parent === node ? [from.uci, true] : [];
     if (m && slide && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -438,12 +442,19 @@
     go(n);
   };
   $('coach').onclick = e => {
-    const act = e.target.dataset.act;
+    const act = e.target.dataset.act, step = e.target.closest('[data-s]');
+    if (step) {
+      const s = Review.explain(cur)[step.dataset.s];
+      let n = s.from;
+      for (let k = 0; k <= step.dataset.k; k++) n = addMove(n, s.steps[k].uci);
+      go(n);
+    }
+    if (act === 'explain') { explained = explained === cur ? null : cur; renderCoach(); }
     if (act === 'key') go(nextKey());
     if (act === 'best') go(addMove(cur.parent, Review.evalOf(cur.parent).lines[0].pv[0]));
     if (act === 'retry') { retry = cur.parent; go(cur.parent); }
     if (act === 'reveal') { const p = cur; retry = null; go(addMove(p, Review.evalOf(p).lines[0].pv[0])); }
-    if (act === 'back') { let n = cur; while (n.parent && !n.game) n = n.parent; go(n); }
+    if (act === 'back') { let n = cur; while (n.parent && !n.game) n = n.parent; go(left && (left === n || left.parent === n) ? left : n); }
   };
   $('report').onclick = e => {
     const b = e.target.closest('[data-cls]');

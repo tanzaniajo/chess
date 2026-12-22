@@ -95,6 +95,11 @@ td button { min-height: 32px; padding: 0 12px; background: none; }
 .coach .primary { background: var(--go); }
 .coach .primary:hover { background: #95c962; }
 .coach button:not(.primary):hover { background: #d6d3cf; }
+.explain { border-top: 1px solid #dcd9d5; padding-top: 8px; }
+.explain h3 { font-size: 14px; margin: 8px 0 2px; } .explain h3:first-child { margin-top: 0; }
+.explain p { font-size: 15px; }
+.steps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.coach .steps button { min-height: 32px; padding: 2px 8px; font-size: 14px; background: #f1efec; }
 .enginehead { display: flex; gap: 10px; align-items: baseline; }
 .enginehead b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .enginehead span { color: var(--dim); font-size: 14px; }

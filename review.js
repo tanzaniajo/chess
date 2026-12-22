@@ -194,5 +194,97 @@ const Review = (() => {
     return why.join(' ');
   }
 
-  return { CLASSES, BAD, VAL, winPct, scoreText, accuracy, reconcile, classify, comment, quip, sanOf, evalOf };
+  /* ---------- the Explain button ---------- */
+  const SIDE = { w: 'White', b: 'Black' };
+  const listed = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+
+  // What one move does on the board, as phrases that follow "It": "captures the knight", "forks the king and rook".
+  function facts(fen, uci) {
+    const chess = new Chess(fen), all = chess.moves({ verbose: true }), m = all.find(x => x.lan === uci);
+    if (!m) return [];
+    const out = [], gain = m.captured ? captureGain(chess, m) : 0;
+    chess.move(m);
+    if (chess.isCheckmate()) return ['is checkmate'];
+    if (m.promotion) out.push(`promotes to a ${NAME[m.promotion]}`);
+    if (m.captured) out.push(`${gain >= VAL[m.captured] ? 'wins' : 'captures'} the ${NAME[m.captured]} on ${m.to}`);
+    if (/^O-O/.test(m.san)) out.push('castles the king to safety');
+    // Look at what the moved piece could take next if the opponent passed.
+    const f = chess.fen().split(' ');
+    f[1] = m.color; f[3] = '-';
+    let hits = [];
+    try {
+      const pass = new Chess(f.join(' '), { skipValidation: true });
+      hits = pass.moves({ verbose: true, square: m.to }).filter((x, i, a) => x.captured && a.findIndex(y => y.to === x.to) === i)
+        .filter(x => x.captured !== 'k' && x.captured !== 'p' && captureGain(pass, x) >= 2).map(x => `the ${NAME[x.captured]} on ${x.to}`);
+    } catch { /* some positions cannot be passed in */ }
+    const check = chess.isCheck(), safe = !chess.moves({ verbose: true }).some(x => x.to === m.to && x.captured && captureGain(chess, x) > 0);
+    if (check && hits.length && safe) out.push(`checks the king while attacking ${listed(hits)}`);
+    else {
+      if (check) out.push('gives check');
+      if (hits.length > 1 && safe) out.push(`forks ${listed(hits)}`);
+      else if (hits.length) out.push(`attacks ${listed(hits)}`);
+    }
+    if (!out.length && 'nb'.includes(m.piece) && m.from[1] === (m.color === 'w' ? '1' : '8')) out.push(`develops the ${NAME[m.piece]}`);
+    if (!out.length && m.piece === 'p' && /^[de][45]$/.test(m.to)) out.push('takes space in the center');
+    return out;
+  }
+
+  // Pieces the opponent can win straight away after this move.
+  function hanging(fen) {
+    const chess = new Chess(fen), seen = {};
+    for (const m of chess.moves({ verbose: true })) if (m.captured && captureGain(chess, m) >= 2) seen[m.to] = `the ${NAME[m.captured]} on ${m.to}`;
+    return Object.values(seen);
+  }
+
+  // Plays a line out, carrying on past the limit while pieces are still being taken, and never stopping mid-exchange.
+  function follow(fen, pv, limit = 6) {
+    const chess = new Chess(fen), steps = [];
+    for (const uci of pv) {
+      const m = chess.moves({ verbose: true }).find(x => x.lan === uci);
+      if (!m || (steps.length >= limit && !m.captured)) break;
+      const no = chess.moveNumber();
+      chess.move(m);
+      steps.push({ uci, to: m.to, captured: m.captured, text: (m.color === 'w' ? no + '. ' : steps.length ? '' : no + '… ') + m.san });
+    }
+    while (steps.length > 1 && steps.at(-1).captured && exchange(chess, steps.at(-1).to) > 0) { chess.undo(); steps.pop(); }
+    let balance = 0;
+    for (const p of chess.board().flat()) if (p && p.type !== 'k') balance += VAL[p.type] * (p.color === 'w' ? 1 : -1);
+    return { steps, balance };
+  }
+  const worth = n => n >= 9 ? 'a queen or more' : n >= 5 ? 'about a rook' : n >= 3 ? 'about a piece' : n === 2 ? 'two pawns' : 'a pawn';
+  function outcome(line, me, score) {
+    const foe = me === 'w' ? 'b' : 'w', sign = me === 'w' ? 1 : -1;
+    if (score.mate !== undefined) return `${SIDE[score.mate > 0 ? 'w' : 'b']} forces mate in ${Math.abs(score.mate)}.`;
+    const up = line.balance * sign, edge = score.cp * sign, better = SIDE[edge > 0 ? me : foe];
+    const material = up ? `${SIDE[me]} is ${worth(Math.abs(up))} ${up > 0 ? 'up' : 'down'}` : 'material is level';
+    const verdict = Math.abs(edge) < 50 ? 'the position is about even'
+      : `${better} ${Math.abs(edge) < 150 ? 'is slightly better' : Math.abs(edge) < 300 ? 'is clearly better' : 'is winning'}`;
+    const clash = up * edge < 0 || (Math.abs(up) >= 2 && Math.abs(edge) < 50);
+    return `After the line below, ${material}${clash ? ', but ' : ', and '}${verdict} (${scoreText(score)}).`;
+  }
+
+  // Sections for the coach card: { title, text, from, steps }, where the steps start at the node `from`.
+  function explain(node) {
+    const e = pair(node), cls = classify(node);
+    if (!e) return null;
+    const [before, after] = e, me = node.color, you = SIDE[me], bad = BAD.includes(cls), out = [];
+    const a = after.lines[0], b = before.lines[0], did = facts(node.parent.fen, node.uci);
+    const was = Math.round(pov(b, me)), now = Math.round(pov(a, me));
+    if (did.length) out.push({ title: 'What it does', text: `${node.san} ${listed(did)}.` });
+    if (a.over) return out;
+    const reply = a.pv[0] && sanOf(node.fen, a.pv[0]);
+    if (reply) {
+      const line = follow(node.fen, a.pv), does = facts(node.fen, a.pv[0]), loose = bad ? hanging(node.fen) : [];
+      out.push({ title: bad ? 'Why it goes wrong' : 'How play could continue', from: node, steps: line.steps,
+        text: `${loose.length ? `It leaves ${listed(loose)} open to capture. ` : ''}${bad ? `${SIDE[me === 'w' ? 'b' : 'w']} answers with` : 'The best reply is'} ${reply}${does.length ? `, which ${listed(does)}` : ''}. ${outcome(line, me, a)}` });
+    }
+    if (bad) {
+      const uci = b.pv[0], line = follow(node.parent.fen, b.pv), does = facts(node.parent.fen, uci);
+      out.push({ title: 'What was better', from: node.parent, steps: line.steps, text: `${sanOf(node.parent.fen, uci)}${does.length ? ` ${listed(does)}` : ' keeps the position together'}. ${outcome(line, me, b)}` });
+    }
+    out.push({ title: 'Winning chances', text: now < was - 1 ? `${you} went from ${was}% to ${now}%.` : `${you} stays at about ${now}%.` });
+    return out;
+  }
+
+  return { explain, CLASSES, BAD, VAL, winPct, scoreText, accuracy, reconcile, classify, comment, quip, sanOf, evalOf };
 })();
