@@ -151,7 +151,7 @@
   }
 
   /* ---------- drawing ---------- */
-  const icon = c => `<span class="ic" style="background:${CLASSES[c][2]}" aria-hidden="true">${CLASSES[c][1]}</span>`;
+  const icon = c => `<svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="${CLASSES[c][2]}"/><g class="sh" transform="translate(0 .5)">${CLASSES[c][1]}</g>${CLASSES[c][1]}</svg>`;
   const moveNo = n => n.num + (n.color === 'w' ? '. ' : '… ');
   const xy = sq => { const f = sq.charCodeAt(0) - 97, r = 8 - sq[1]; return flipped ? [7 - f, 7 - r] : [f, r]; };
   const sqAt = (x, y) => String.fromCharCode(97 + (flipped ? 7 - x : x)) + (flipped ? y + 1 : 8 - y);
@@ -260,7 +260,7 @@
   let ids = [];
   function moveButton(n, withNo) {
     const c = Review.classify(n);
-    return `<button data-n="${ids.push(n) - 1}"${n === cur ? ' class="on" aria-current="true"' : ''}>${withNo ? moveNo(n) : ''}${n.san}${c && (!n.game || !['best', 'excellent', 'good', 'forced'].includes(c)) ? icon(c) : ''}</button>`;
+    return `<button data-n="${ids.push(n) - 1}"${n === cur ? ' class="on" aria-current="true"' : ''}>${c && (!n.game || !['best', 'excellent', 'good', 'forced'].includes(c)) ? icon(c) : ''}${withNo ? moveNo(n) : ''}${n.san}</button>`;
   }
   function variation(n, first = true) {
     let h = moveButton(n, first || n.color === 'w');

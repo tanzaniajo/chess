@@ -6,11 +6,21 @@ const Review = (() => {
   const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
   const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
+  // Glyphs are drawn on an 18 x 18 grid. `f` shapes are filled, `s` shapes are stroked.
+  const bang = x => `<path class="f" d="M${x - 1.35} 4.1q0-.7.7-.7h1.3q.7 0 .7.7l-.4 5.6q0 .6-.6.6h-.7q-.6 0-.6-.6z"/><circle class="f" cx="${x}" cy="12.9" r="1.4"/>`;
+  const ask = x => `<path class="s" d="M${x - 2.1} 6.5c0-3.1 4.5-3.1 4.5-.2 0 1.9-2.3 1.9-2.3 4"/><circle class="f" cx="${x + .1}" cy="13.2" r="1.3"/>`;
   const CLASSES = {
-    brilliant: ['Brilliant', '!!', '#1baca6'], great: ['Great', '!', '#5b8bb0'], best: ['Best', '★', '#6f9d3c'],
-    excellent: ['Excellent', '✓', '#7da04c'], good: ['Good', '✓', '#6d8c62'], book: ['Book', '≡', '#a88865'],
-    forced: ['Forced', '→', '#8a8782'], inaccuracy: ['Inaccuracy', '?!', '#d9a520'], mistake: ['Mistake', '?', '#e07b2c'],
-    miss: ['Miss', '×', '#e8604c'], blunder: ['Blunder', '??', '#d8322a'],
+    brilliant: ['Brilliant', bang(6.7) + bang(11.3), '#26c2a3'],
+    great: ['Great', bang(9), '#749bbf'],
+    best: ['Best', '<polygon class="f" points="9.00,3.00 10.5,6.84 14.61,7.08 11.43,9.69 12.47,13.67 9.00,11.45 5.53,13.67 6.57,9.69 3.39,7.08 7.5,6.84"/>', '#81b64c'],
+    excellent: ['Excellent', '<path class="f" d="M3.9 8.2h1.7q.5 0 .5.5v4.6q0 .5-.5.5H3.9q-.5 0-.5-.5V8.7q0-.5.5-.5zM7 8.5l2-3.1.3-2q.2-.8 1-.6 1.5.4 1.2 2.2l-.4 2h2.4q1.2.1 1.1 1.2-.1.6-.5.8.5.4.3 1.1-.1.6-.6.8.3.4.1 1-.2.5-.7.7.2.4 0 .8-.3.7-1.3.7H9.3q-1.1 0-2.3-.8z"/>', '#81b64c'],
+    good: ['Good', '<path class="s" d="M4.9 9.5l2.8 2.8 5.5-6.2"/>', '#95b776'],
+    book: ['Book', '<path class="f" d="M8.5 5.5C7.2 4.5 5.3 4.3 3.4 4.6v7.9c1.9-.3 3.8-.1 5.1.9zM9.5 5.5c1.3-1 3.2-1.2 5.1-.9v7.9c-1.9-.3-3.8-.1-5.1.9z"/>', '#d5a47d'],
+    forced: ['Forced', '<path class="f" d="M3.8 7.6h5V4.9q0-.6.5-.2l4.8 4q.3.3 0 .6l-4.8 4q-.5.4-.5-.2v-2.7h-5z"/>', '#96af8b'],
+    inaccuracy: ['Inaccuracy', ask(6.3) + bang(12.1), '#f7c631'],
+    mistake: ['Mistake', ask(8.9), '#ffa459'],
+    miss: ['Miss', '<path class="s" d="M5.7 5.7l6.6 6.6M12.3 5.7l-6.6 6.6"/>', '#ff7769'],
+    blunder: ['Blunder', `<g transform="translate(.9 .9) scale(.9)">${ask(5.2)}${ask(12.5)}</g>`, '#fa412d'],
   };
   const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 
