@@ -268,6 +268,12 @@
   undoBtn.addEventListener('click', undo);
   flipBtn.addEventListener('click', flip);
 
+  // Hands the moves to the review page, or just opens it when no move has been played.
+  document.getElementById('analyze-btn').addEventListener('click', () => {
+    const moves = state.history.map((h, i) => (i % 2 ? '' : i / 2 + 1 + '. ') + h.san).join(' ');
+    location.href = 'analysis.html' + (moves ? '#pgn=' + encodeURIComponent(moves) : '');
+  });
+
   buildBoardDOM();
   render();
   renderMoveList();
