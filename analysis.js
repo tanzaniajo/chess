@@ -422,6 +422,13 @@
   $('b-next').onclick = () => go(next());
   $('b-last').onclick = () => go(lastOf(cur));
   $('b-flip').onclick = () => { flipped = !flipped; render(); save(); };
+  // iPhones have no full screen for web pages, so the button only shows where it works.
+  $('b-full').hidden = !document.fullscreenEnabled;
+  $('b-full').onclick = async () => {
+    try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
+    catch { $('b-full').hidden = true; }
+  };
+  document.addEventListener('fullscreenchange', () => { $('b-full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
   addEventListener('keydown', e => {
     if (e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const f = { ArrowLeft: 'b-prev', ArrowRight: 'b-next', ArrowUp: 'b-first', ArrowDown: 'b-last', Home: 'b-first', End: 'b-last', f: 'b-flip' }[e.key];
