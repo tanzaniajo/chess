@@ -422,15 +422,28 @@
   $('b-next').onclick = () => go(next());
   $('b-last').onclick = () => go(lastOf(cur));
   $('b-flip').onclick = () => { flipped = !flipped; render(); save(); };
-  // iPhones have no full screen for web pages, so the button only shows where it works.
-  $('b-full').hidden = !document.fullscreenEnabled;
+  // Real full screen where the browser allows it. Elsewhere (iPhones, pages shown inside another app)
+  // the board fills the page instead, with the side panel put away.
+  const page = document.documentElement;
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function bigBoard(on) {
+    page.classList.toggle('big', on);
+    $('b-full').textContent = on || isFull() ? 'Exit full screen' : 'Full screen';
+    if (on) scrollTo(0, 0); else renderGraph();
+  }
   $('b-full').onclick = async () => {
-    try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
-    catch { $('b-full').hidden = true; }
+    if (page.classList.contains('big')) return bigBoard(false);
+    if (isFull()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    const request = page.requestFullscreen || page.webkitRequestFullscreen;
+    if (!request || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return bigBoard(true);
+    try { await request.call(page); } catch { return bigBoard(true); }
+    // Some apps accept the request and then do nothing.
+    setTimeout(() => { if (!isFull()) bigBoard(true); }, 400);
   };
-  document.addEventListener('fullscreenchange', () => { $('b-full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => bigBoard(false));
   addEventListener('keydown', e => {
     if (e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape' && page.classList.contains('big')) return bigBoard(false);
     const f = { ArrowLeft: 'b-prev', ArrowRight: 'b-next', ArrowUp: 'b-first', ArrowDown: 'b-last', Home: 'b-first', End: 'b-last', f: 'b-flip' }[e.key];
     if (f) { e.preventDefault(); $(f).click(); }
   });

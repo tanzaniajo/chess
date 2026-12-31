@@ -136,6 +136,18 @@ td button { min-height: 32px; padding: 0 12px; background: none; }
 @media (max-width: 480px) {
   .nav { grid-template-columns: repeat(4,1fr); }
   #b-flip, #b-full { grid-column: span 2; }
-  #b-flip:has(+ [hidden]) { grid-column: span 4; }
+}
+/* Big board: the stand-in for full screen. */
+:root.big { --size: min(100vw - 44px, 100dvh - 150px); }
+.big .panel { display: none; }
+.big main { padding: 8px; min-height: 100dvh; justify-content: center; align-items: center; }
+@media (max-width: 480px) { :root.big { --size: min(100vw - 44px, 100dvh - 200px); } }
+@media (max-height: 500px) and (orientation: landscape) {
+  :root.big { --size: calc(100dvh - 16px); }
+  .big .stage { display: grid; width: auto; grid-template-columns: auto 190px; grid-template-rows: auto 1fr auto; column-gap: 12px; }
+  .big .board-row { grid-row: 1 / 4; }
+  .big .player { grid-column: 2; padding: 0; }
+  .big #p-top { grid-row: 1; } .big .nav { grid-area: 2 / 2; align-content: center; grid-template-columns: 1fr 1fr; padding: 0; } .big #p-bot { grid-row: 3; }
+  .big #b-flip, .big #b-full { grid-column: span 2; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
