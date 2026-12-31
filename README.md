@@ -2,6 +2,8 @@
 
 Open `index.html` to play, or `analysis.html` to review a game. Both work straight from disk, with no install or server.
 
+`analysis-single-file.html` is the whole review page in one file, engine included, so it can be copied or sent on its own. After changing the review page, rebuild it with `node build-single-file.js`.
+
 The review page runs Stockfish on your own device, so there is no account, quota or daily limit:
 
 - Load a PGN, a FEN, a PGN file, or games by Chess.com or Lichess username (this last one needs internet).

@@ -3,8 +3,7 @@ let engineFiles = null;
 function loadEngineFiles() {
   return engineFiles ||= new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = 'vendor/stockfish.js';
-    s.onload = () => {
+    const unpack = () => {
       // The binary is handed over in a message, and the engine's own download call is answered with it.
       const shim = `{ let give; const wasm = new Promise(r => give = r);
         self.addEventListener('message', e => { if (e.data instanceof ArrayBuffer) { e.stopImmediatePropagation(); give(e.data); } });
@@ -14,6 +13,10 @@ function loadEngineFiles() {
       window.STOCKFISH_JS = window.STOCKFISH_WASM = null;
       resolve({ url, bytes });
     };
+    // The single-file build already carries the engine inside the page.
+    if (window.STOCKFISH_JS) return unpack();
+    s.src = 'vendor/stockfish.js';
+    s.onload = unpack;
     s.onerror = () => reject(new Error('vendor/stockfish.js could not be loaded'));
     document.head.append(s);
   });
